@@ -1,0 +1,34 @@
+name: Monitor Cumplo
+on:
+  schedule:
+    - cron: '7 * * * *'   # cada hora (UTC); GitHub puede atrasarlo unos minutos
+  workflow_dispatch:       # boton "Run workflow" para probar a mano
+
+concurrency: monitor-cumplo
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: monitor_cumplo_pc.py
+          sparse-checkout-cone-mode: false
+      # Estado (ultimo correo visto, IDs avisados) entre corridas: cache con llave nueva cada vez
+      - uses: actions/cache/restore@v4
+        with:
+          path: monitor_cumplo.estado.json
+          key: estado-cumplo-${{ github.run_id }}
+          restore-keys: estado-cumplo-
+      - run: python monitor_cumplo_pc.py ${{ github.event_name == 'workflow_dispatch' && '--forzar' || '' }}
+        env:
+          CUMPLO_EMAIL: ${{ secrets.CUMPLO_EMAIL }}
+          CUMPLO_PASSWORD: ${{ secrets.CUMPLO_PASSWORD }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('monitor_cumplo.estado.json') != ''
+        with:
+          path: monitor_cumplo.estado.json
+          key: estado-cumplo-${{ github.run_id }}
